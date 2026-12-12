@@ -1,15 +1,17 @@
-"""Comprobantes de Latinoamérica: CFDI (MX), DTE (CL), CPE (PE), DIAN (CO), CFE (UY), NFC-e (BR), SRI (EC).
+"""Comprobantes de Latinoamérica: CFDI (MX), DTE (CL), CPE (PE), DIAN (CO), CFE (UY), SIFEN (PY), NFC-e (BR),
+SRI (EC).
 
 Los ejemplos salen de los documentos oficiales cuando los hay (Anexo 20 del SAT, XML de ejemplo del SII,
-Anexo técnico 1.9 de la DIAN, NT 2025.001 de la NF-e, ficha técnica del SRI); el resto son datos ficticios
-con dígitos verificadores correctos."""
+Anexo técnico 1.9 de la DIAN, Manual Técnico SIFEN v150, NT 2025.001 de la NF-e, ficha técnica del SRI); el
+resto son datos ficticios con dígitos verificadores correctos."""
 import pytest
 
-from clipqr.fiscal import br_nfe, cl_sii, co_dian, ec_sri, mx_cfdi, pe_sunat, uy_dgi
+from clipqr.fiscal import br_nfe, cl_sii, co_dian, ec_sri, mx_cfdi, pe_sunat, py_sifen, uy_dgi
 from clipqr.fiscal.comun_latam import AVISO_INCOMPLETO, fecha_dmy
 from clipqr.fiscal.ids_latam import (cnpj_valid, cpf_valid, format_cnpj, format_cpf, format_nit, format_rfc,
-                                     format_ruc_ec, format_ruc_pe, format_ruc_uy, format_rut, nit_dv,
-                                     nit_valid, rfc_valid, ruc_ec_valid, ruc_pe_valid, ruc_uy_valid, rut_valid)
+                                     format_ruc_ec, format_ruc_pe, format_ruc_py, format_ruc_uy, format_rut,
+                                     nit_dv, nit_valid, rfc_valid, ruc_ec_valid, ruc_pe_valid, ruc_py_dv,
+                                     ruc_py_valid, ruc_uy_valid, rut_valid)
 from clipqr.payloads import analyze
 
 
@@ -85,6 +87,21 @@ def test_ruc_uy(ruc, ok):
 
 def test_format_ruc_uy():
     assert format_ruc_uy("21-999999-001-6") == "219999990016"
+
+
+@pytest.mark.parametrize("ruc, ok", [
+    ("44444401-7", True), ("444444017", True), ("1234567-9", True), ("999-7", True),
+    ("44444401-8", False), ("1234567-0", False), ("0000000-0", False), ("12-3", False), ("abc", False),
+    ("", False),
+])
+def test_ruc_py(ruc, ok):
+    assert ruc_py_valid(ruc) is ok
+
+
+def test_ruc_py_dv_y_formato():
+    assert ruc_py_dv("44444401") == 7 and ruc_py_dv("1234567") == 9
+    assert format_ruc_py("444444017") == "44444401-7"  # el RUC del CDC, con ceros de relleno
+    assert format_ruc_py("012345679") == "1234567-9"
 
 
 @pytest.mark.parametrize("cpf, ok", [
@@ -330,6 +347,114 @@ def test_uy_texto_ajeno():
     assert uy_dgi.parse_uy_dgi("https://www.dgi.gub.uy/") is None
 
 
+# ---------------------------------------------------------------- Paraguay: SIFEN
+
+CDC = "01444444017001001001452822017012515873260988"  # ejemplo del Manual Técnico v150
+PY = (f"https://ekuatia.set.gov.py/consultas/qr?nVersion=150&Id={CDC}"
+      "&dFeEmiDE=323031372d30312d32355430393a33353a3137&dRucRec=88899990&dTotGralOpe=300000&dTotIVA=27272"
+      "&cItems=2&DigestValue=797a4759685578312f5859597a6b7357422b6650523351633530633d&IdCSC=0001"
+      "&cHashQR=97ddbb3c1e7d65af03a70ffe21f2b34846ab1c89e0566c35222086766b7374ed")
+
+
+def con_dv(base):
+    """Los 43 primeros dígitos de un CDC con su dígito verificador correcto."""
+    return base + str(ruc_py_dv(base))
+
+
+def test_py_ejemplo_oficial():
+    r = py_sifen.parse_py_sifen(PY)
+    assert r.warnings == []
+    assert r.title == "Factura electrónica · DNIT (SIFEN)"
+    assert r.headline == ("Importe", "₲ 300.000")
+    assert r.subtitle == "Factura electrónica · 001-001-0014528 · 25/01/2017"
+    d = items(r)
+    assert d["RUC emisor"] == "44444401-7" and d["RUC receptor"] == "88899990"
+    assert d["IVA"] == "₲ 27.272" and d["CDC"] == CDC
+    assert acciones(r)["Verificar en DNIT ↗"] == PY
+    assert py_sifen.parse_py_sifen(PY.replace("://", "://www.")).warnings == []  # así lo escribe el manual
+
+
+@pytest.mark.parametrize("tipo, nombre", [
+    ("05", "Nota de crédito electrónica"), ("04", "Autofactura electrónica"),
+    ("07", "Nota de remisión electrónica"), ("03", "Comprobante electrónico (tipo 03)"),
+])
+def test_py_tipos(tipo, nombre):
+    r = py_sifen.parse_py_sifen(PY.replace(CDC, con_dv(tipo + CDC[2:43])))
+    assert r.warnings == [] and r.subtitle.startswith(nombre + " · ")
+
+
+def test_py_contingencia():
+    r = py_sifen.parse_py_sifen(PY.replace(CDC, con_dv(CDC[:33] + "2" + CDC[34:43])))
+    assert r.warnings == [] and items(r)["Emisión"] == "Contingencia"
+
+
+def test_py_amp_del_xml():
+    url = PY.replace("&", "&amp;")
+    r = py_sifen.parse_py_sifen(url)
+    assert r.warnings == [] and r.items == py_sifen.parse_py_sifen(PY).items
+    assert acciones(r)["Verificar en DNIT ↗"] == url  # el botón abre la URL tal como estaba en el QR
+
+
+def test_py_cdc_alterado():
+    r = py_sifen.parse_py_sifen(PY.replace(CDC, CDC[:43] + "7"))
+    assert r.warnings == ["El CDC no supera el dígito verificador: el QR puede estar modificado"]
+    assert r.headline == ("Importe", "₲ 300.000")
+
+
+def test_py_ruc_alterado():
+    r = py_sifen.parse_py_sifen(PY.replace(CDC, con_dv(CDC[:10] + "8" + CDC[11:43])))
+    assert r.warnings == ["El RUC del emisor (44444401-8) no es válido: el QR puede estar modificado"]
+
+
+def test_py_pruebas_y_receptor():
+    url = PY.replace("/consultas/qr", "/consultas-test/qr").replace("dRucRec=88899990", "dNumIDRec=1234567")
+    r = py_sifen.parse_py_sifen(url)
+    assert r.warnings == ["Comprobante del ambiente de pruebas: sin validez tributaria"]
+    d = items(r)
+    assert d["Documento receptor"] == "1234567" and "RUC receptor" not in d
+
+
+def test_py_total_con_decimales():
+    r = py_sifen.parse_py_sifen(PY.replace("dTotGralOpe=300000", "dTotGralOpe=150.50"))
+    assert r.warnings == []
+    assert r.headline == ("Factura electrónica", "001-001-0014528")  # sin importe en guaraníes
+    d = items(r)
+    assert d["Monto total (moneda de la operación)"] == "150.50" and d["IVA"] == "27272"
+
+
+def test_py_fecha_hex_invalida():
+    r = py_sifen.parse_py_sifen(PY.replace("323031372d30312d32355430393a33353a3137", "zz"))
+    assert r.warnings == ["La fecha de emisión «zz» no es válida"]
+    assert r.subtitle.endswith(" · 25/01/2017")  # la fecha del CDC
+
+
+def test_py_fecha_distinta():
+    otra = "2017-02-25T09:35:17".encode().hex()
+    r = py_sifen.parse_py_sifen(PY.replace("323031372d30312d32355430393a33353a3137", otra))
+    assert r.warnings == [AVISO_INCOMPLETO]
+
+
+@pytest.mark.parametrize("url", [
+    "https://ekuatia.set.gov.py/consultas/qr?",
+    PY.replace(CDC, CDC[:30]),
+    PY[:PY.index("&dTotGralOpe")],
+    PY[:-10],
+])
+def test_py_qr_roto(url):
+    r = py_sifen.parse_py_sifen(url)
+    assert AVISO_INCOMPLETO in r.warnings
+    assert acciones(r)["Verificar en DNIT ↗"] == url
+
+
+@pytest.mark.parametrize("texto", [
+    "https://ekuatia.set.gov.py/consultas/", "https://www.dnit.gov.py/web/e-kuatia/",
+    PY.replace("ekuatia.set.gov.py", "ekuatia.set.gov.py.example.com"),
+    PY.replace("ekuatia.set.gov.py", "ekuatia-set.gov.py"), CDC,
+])
+def test_py_texto_ajeno(texto):
+    assert py_sifen.parse_py_sifen(texto) is None
+
+
 # ---------------------------------------------------------------- Brasil: NFC-e / NF-e
 
 CHAVE = "43150108287693000157651010000000971000001251"  # ejemplo de la NT 2025.001
@@ -431,7 +556,7 @@ def test_ec_solo_si_cuadra_el_digito():
 
 @pytest.mark.parametrize("texto, sistema", [
     (MX, "SAT (CFDI)"), (CL, "SII (DTE)"), (PE, "SUNAT"), (CO, "DIAN"), (UY, "DGI (CFE)"),
-    (BR, "SEFAZ-RS"), (CHAVE, "SEFAZ-RS"), (EC, "SRI"),
+    (PY, "DNIT (SIFEN)"), (BR, "SEFAZ-RS"), (CHAVE, "SEFAZ-RS"), (EC, "SRI"),
 ])
 def test_analyze_reconoce_cada_pais(texto, sistema):
     r = analyze(texto)
@@ -440,7 +565,11 @@ def test_analyze_reconoce_cada_pais(texto, sistema):
 
 def test_formatos_rotos_no_lanzan_excepciones():
     for parse in (mx_cfdi.parse_mx_cfdi, cl_sii.parse_cl_sii, pe_sunat.parse_pe_sunat, co_dian.parse_co_dian,
-                  uy_dgi.parse_uy_dgi, br_nfe.parse_br_nfe, ec_sri.parse_ec_sri):
+                  uy_dgi.parse_uy_dgi, py_sifen.parse_py_sifen, br_nfe.parse_br_nfe, ec_sri.parse_ec_sri):
         for texto in ("", "|||", "<TED><DD>", "NumFac:", "https://www.efactura.dgi.gub.uy/consultaQR/cfe?",
                       "https://x.gov.br/?p=|||", "?re=", "00000000000|00|0000|"):
             parse(texto)
+    for texto in ("https://ekuatia.set.gov.py/consultas/qr?Id=&dFeEmiDE=%%&dTotGralOpe=%%",
+                  f"https://ekuatia.set.gov.py/consultas/qr?Id={CDC}&dFeEmiDE=%%&dTotGralOpe=%%&dTotIVA=x",
+                  "https://[ekuatia.set.gov.py/consultas/qr"):
+        py_sifen.parse_py_sifen(texto)

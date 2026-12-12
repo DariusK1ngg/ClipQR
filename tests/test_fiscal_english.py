@@ -5,7 +5,7 @@ import json
 import pytest
 
 from clipqr import i18n
-from clipqr.fiscal import br_nfe, cl_sii, mx_cfdi, uy_dgi
+from clipqr.fiscal import br_nfe, cl_sii, mx_cfdi, py_sifen, uy_dgi
 from clipqr.fiscal.es_ticketbai import parse_ticketbai
 from clipqr.fiscal.es_verifactu import parse_verifactu
 from clipqr.fiscal.pt_atcud import parse_atcud
@@ -23,6 +23,11 @@ PT_FS = ("A:123456789*B:999999990*C:PT*D:FS*E:N*F:20190812*G:FS CDVF/12345*H:CDF
          "*I7:0.65*I8:0.15*N:0.15*O:0.80*Q:YhGV*R:9999*S:NU;0.80")
 CHAVE = "43150108287693000157651010000000971000001251"
 BR = f"https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p={CHAVE}|2|1|1|ecc4f0e7e612456f2e3521768bd572b6f0eae240"
+CDC = "01444444017001001001452822017012515873260988"
+PY = (f"https://ekuatia.set.gov.py/consultas/qr?nVersion=150&Id={CDC}"
+      "&dFeEmiDE=323031372d30312d32355430393a33353a3137&dRucRec=88899990&dTotGralOpe=300000&dTotIVA=27272"
+      "&cItems=2&DigestValue=797a4759685578312f5859597a6b7357422b6650523351633530633d&IdCSC=0001"
+      "&cHashQR=97ddbb3c1e7d65af03a70ffe21f2b34846ab1c89e0566c35222086766b7374ed")
 
 
 @pytest.fixture(autouse=True)
@@ -104,3 +109,13 @@ def test_brasil():
     assert any(a[0] == "Copy access key" for a in r.actions)
     malo = br_nfe.parse_br_nfe(BR.replace("08287693000157", "08287693000158"))
     assert any(w.startswith("The access key fails the check digit") for w in malo.warnings)
+
+
+def test_paraguay():
+    r = py_sifen.parse_py_sifen(PY)
+    assert r.subtitle == "Electronic invoice · 001-001-0014528 · 25/01/2017"
+    d = dict(r.items)
+    assert d["Issuer RUC"] == "44444401-7" and d["Recipient RUC"] == "88899990" and d["VAT"] == "₲ 27.272"
+    assert any(a[0] == "Verify with DNIT ↗" for a in r.actions)
+    malo = py_sifen.parse_py_sifen(PY.replace(CDC, CDC[:43] + "7"))
+    assert "The CDC fails the check digit: the QR may have been modified" in malo.warnings
