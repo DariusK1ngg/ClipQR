@@ -334,6 +334,14 @@ TEXTS = {
         'Номер документа «{numero}» недействителен',
     'Código de seguridad':
         'Код безопасности',
+    'Autofactura electrónica':
+        'Электронный счёт-фактура (самостоятельное выставление)',
+    'Nota de remisión electrónica':
+        'Электронная товарная накладная',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'CDC не прошёл проверку контрольной цифры: QR-код мог быть изменён',
+    'IVA':
+        'НДС',
     'normal':
         'обычный',
     'contingencia FS-IA':

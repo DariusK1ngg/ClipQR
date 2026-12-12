@@ -334,6 +334,14 @@ TEXTS = {
         'Die Belegnummer „{numero}“ ist ungültig',
     'Código de seguridad':
         'Sicherheitscode',
+    'Autofactura electrónica':
+        'Elektronische Rechnung im Gutschriftverfahren',
+    'Nota de remisión electrónica':
+        'Elektronischer Lieferschein',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'Der CDC besteht die Prüfziffernkontrolle nicht: Der QR-Code wurde möglicherweise verändert',
+    'IVA':
+        'MwSt.',
     'normal':
         'normal',
     'contingencia FS-IA':

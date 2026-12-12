@@ -334,6 +334,14 @@ TEXTS = {
         '書類番号「{numero}」が有効ではありません',
     'Código de seguridad':
         'セキュリティコード',
+    'Autofactura electrónica':
+        '電子自己請求書',
+    'Nota de remisión electrónica':
+        '電子納品書',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'CDC のチェックディジットが一致しません。QR コードが改変された可能性があります',
+    'IVA':
+        'VAT',
     'normal':
         '通常',
     'contingencia FS-IA':

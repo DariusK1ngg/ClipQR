@@ -334,6 +334,14 @@ TEXTS = {
         'Belge numarası “{numero}” geçerli değil',
     'Código de seguridad':
         'Güvenlik kodu',
+    'Autofactura electrónica':
+        'Elektronik kendi kendine fatura',
+    'Nota de remisión electrónica':
+        'Elektronik irsaliye',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'CDC kontrol basamağından geçemiyor: QR değiştirilmiş olabilir',
+    'IVA':
+        'KDV',
     'normal':
         'normal',
     'contingencia FS-IA':

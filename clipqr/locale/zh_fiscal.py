@@ -334,6 +334,14 @@ TEXTS = {
         '单据编号“{numero}”无效',
     'Código de seguridad':
         '安全码',
+    'Autofactura electrónica':
+        '电子自行开票发票',
+    'Nota de remisión electrónica':
+        '电子送货单',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'CDC 校验位不符：二维码可能已被修改',
+    'IVA':
+        '增值税',
     'normal':
         '正常',
     'contingencia FS-IA':

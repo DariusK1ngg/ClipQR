@@ -334,6 +334,14 @@ TEXTS = {
         "Le numéro de justificatif « {numero} » n'est pas valide",
     'Código de seguridad':
         'Code de sécurité',
+    'Autofactura electrónica':
+        'Autofacture électronique',
+    'Nota de remisión electrónica':
+        'Bon de livraison électronique',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'Le CDC ne passe pas le contrôle du chiffre de vérification : le QR a peut-être été modifié',
+    'IVA':
+        'TVA',
     'normal':
         'normal',
     'contingencia FS-IA':

@@ -334,6 +334,14 @@ TEXTS = {
         '문서 번호 “{numero}”이(가) 유효하지 않습니다',
     'Código de seguridad':
         '보안 코드',
+    'Autofactura electrónica':
+        '전자 자체 발행 청구서',
+    'Nota de remisión electrónica':
+        '전자 납품서',
+    'El CDC no supera el dígito verificador: el QR puede estar modificado':
+        'CDC의 검증 숫자가 맞지 않습니다. QR이 변경되었을 수 있습니다',
+    'IVA':
+        'VAT',
     'normal':
         '일반',
     'contingencia FS-IA':

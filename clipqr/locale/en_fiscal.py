@@ -181,6 +181,13 @@ TEXTS = {
     "El número de comprobante «{numero}» no es válido": "The document number “{numero}” is not valid",
     "Código de seguridad": "Security code",
 
+    # Paraguay (DNIT, SIFEN)
+    "Autofactura electrónica": "Electronic self-invoice",
+    "Nota de remisión electrónica": "Electronic delivery note",
+    "El CDC no supera el dígito verificador: el QR puede estar modificado":
+        "The CDC fails the check digit: the QR may have been modified",
+    "IVA": "VAT",
+
     # Brasil (SEFAZ, NF-e / NFC-e)
     "normal": "normal",
     "contingencia FS-IA": "FS-IA contingency",
