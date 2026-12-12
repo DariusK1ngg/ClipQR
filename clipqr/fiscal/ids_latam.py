@@ -208,3 +208,31 @@ def ruc_ec_valid(ruc):
 
 def format_ruc_ec(ruc):
     return _clean(ruc)
+
+
+# ---------------------------------------------------------------- Paraguay: RUC
+
+def ruc_py_dv(base):
+    """Dígito verificador módulo 11 de la DNIT (pesos 2..11 desde la derecha, que vuelven a empezar en 2;
+    resto 0 o 1 -> 0). Es el mismo cálculo para el RUC sin DV y para los 43 primeros dígitos del CDC."""
+    d = _clean(base)
+    if not d.isdigit():
+        return None
+    r = _mod11([int(c) for c in d], range(2, 12))
+    return 11 - r if r > 1 else 0
+
+
+def ruc_py_valid(ruc):
+    """RUC con su dígito verificador al final («44444401-7» o «444444017»)."""
+    d = _clean(ruc)
+    if not re.fullmatch(r"\d{4,9}", d) or int(d[:-1]) == 0:
+        return False
+    return ruc_py_dv(d[:-1]) == int(d[-1])
+
+
+def format_ruc_py(ruc):
+    """«444444017» (el RUC del CDC, con ceros de relleno) -> «44444401-7», como figura en el KuDE."""
+    d = _clean(ruc)
+    if not re.fullmatch(r"\d{2,9}", d):
+        return str(ruc).strip()
+    return f"{int(d[:-1])}-{d[-1]}"
