@@ -115,7 +115,7 @@ def test_paraguay():
     r = py_sifen.parse_py_sifen(PY)
     assert r.subtitle == "Electronic invoice · 001-001-0014528 · 25/01/2017"
     d = dict(r.items)
-    assert d["Issuer RUC"] == "44444401-7" and d["Recipient RUC"] == "88899990" and d["VAT"] == "₲ 27.272"
+    assert d["Issuer RUC"] == "44444401-7" and d["Recipient RUC"] == "88899990-9" and d["VAT"] == "₲ 27.272"
     assert any(a[0] == "Verify with DNIT ↗" for a in r.actions)
     malo = py_sifen.parse_py_sifen(PY.replace(CDC, CDC[:43] + "7"))
     assert "The CDC fails the check digit: the QR may have been modified" in malo.warnings

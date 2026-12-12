@@ -368,7 +368,7 @@ def test_py_ejemplo_oficial():
     assert r.headline == ("Importe", "₲ 300.000")
     assert r.subtitle == "Factura electrónica · 001-001-0014528 · 25/01/2017"
     d = items(r)
-    assert d["RUC emisor"] == "44444401-7" and d["RUC receptor"] == "88899990"
+    assert d["RUC emisor"] == "44444401-7" and d["RUC receptor"] == "88899990-9"
     assert d["IVA"] == "₲ 27.272" and d["CDC"] == CDC
     assert acciones(r)["Verificar en DNIT ↗"] == PY
     assert py_sifen.parse_py_sifen(PY.replace("://", "://www.")).warnings == []  # así lo escribe el manual
@@ -419,8 +419,19 @@ def test_py_total_con_decimales():
     assert r.warnings == []
     assert r.headline == ("Factura electrónica", "001-001-0014528")  # sin importe en guaraníes
     d = items(r)
-    assert d["Monto total (moneda de la operación)"] == "150.50" and d["IVA"] == "27272"
+    assert d["Monto total (moneda de la operación)"] == "150.50" and d["IVA"] == "27272.00"
 
+
+
+def test_py_importes_con_ocho_decimales():
+    # así los escriben los sistemas de facturación: ocho decimales y el cero como «0E-8»
+    url = PY.replace("dTotGralOpe=300000", "dTotGralOpe=300000.00000000").replace("dTotIVA=27272", "dTotIVA=0E-8")
+    r = py_sifen.parse_py_sifen(url)
+    assert r.warnings == []
+    assert r.headline == ("Importe", "₲ 300.000")
+    assert items(r)["IVA"] == "₲ 0"
+    r = py_sifen.parse_py_sifen(PY.replace("dTotGralOpe=300000", "dTotGralOpe=150.50000000"))
+    assert items(r)["Monto total (moneda de la operación)"] == "150.50"
 
 def test_py_fecha_hex_invalida():
     r = py_sifen.parse_py_sifen(PY.replace("323031372d30312d32355430393a33353a3137", "zz"))
