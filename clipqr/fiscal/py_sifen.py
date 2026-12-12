@@ -12,10 +12,11 @@ El ambiente de pruebas usa la ruta /consultas-test/qr. El CDC (Id) tiene 44 díg
 
 cHashQR se calcula con el código secreto del emisor (CSC), así que ClipQR no puede comprobarlo."""
 import re
+from decimal import Decimal, InvalidOperation
 from urllib.parse import parse_qs, urlsplit
 
 from clipqr.fiscal import Comprobante, invoice_result
-from clipqr.fiscal.comun_latam import AVISO_INCOMPLETO, fecha_dmy, importe
+from clipqr.fiscal.comun_latam import AVISO_INCOMPLETO, fecha_dmy
 from clipqr.fiscal.ids_latam import format_ruc_py, ruc_py_dv, ruc_py_valid
 from clipqr.i18n import N_, _
 from clipqr.structured import format_money, register
@@ -39,6 +40,24 @@ def _fecha_hex(texto):
         return fecha_dmy(bytes.fromhex(texto).decode("ascii"))
     except (ValueError, UnicodeDecodeError):
         return None
+
+
+def _numero(texto):
+    """Importe de SIFEN («300000», «796412.00000000», «0E-8») -> Decimal, o None."""
+    s = str(texto or "").strip()
+    if not re.fullmatch(r"\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", s):
+        return None
+    try:
+        return Decimal(s)
+    except InvalidOperation:
+        return None
+
+
+def _texto_monto(valor):
+    """Importe en otra moneda, sin los ceros de relleno: «150.50000000» -> «150.50»."""
+    if valor == valor.quantize(Decimal("0.01")):
+        return f"{valor:.2f}"
+    return format(valor.normalize(), "f")
 
 
 @register
@@ -83,25 +102,29 @@ def parse_py_sifen(text):
         avisos.insert(0, _(AVISO_INCOMPLETO))
 
     # TODO verificar con la especificación oficial: el total va en la moneda de la operación (campo D015), que
-    # no está en el QR. Un total entero se toma como guaraníes; con decimales no puede serlo y se muestra tal cual.
+    # no está en el QR. Un total sin parte decimal se toma como guaraníes; con decimales no puede serlo y se muestra
+    # tal cual. Los emisores escriben los importes con ocho decimales («796412.00000000», el cero como «0E-8»).
     total_txt, iva_txt = q.get("dTotGralOpe", ""), q.get("dTotIVA", "")
-    guaranies = bool(re.fullmatch(r"\d+", total_txt))
-    total = importe(total_txt) if guaranies else None
+    total_num = _numero(total_txt)
+    guaranies = total_num is not None and total_num == total_num.to_integral_value()
+    total = total_num if guaranies else None
     extra = []
-    if total_txt and importe(total_txt) is None:
+    if total_txt and total_num is None:
         avisos.append(_("El monto «{monto}» no es un importe válido", monto=total_txt))
     elif total_txt and not guaranies:
-        extra.append((_("Monto total (moneda de la operación)"), total_txt))
+        extra.append((_("Monto total (moneda de la operación)"), _texto_monto(total_num)))
     if iva_txt:
-        iva = importe(iva_txt)
+        iva = _numero(iva_txt)
         if iva is None:
             avisos.append(_("El monto «{monto}» no es un importe válido", monto=iva_txt))
         else:
-            extra.append((_("IVA"), format_money(iva, "PYG", "PY") if guaranies else iva_txt))
+            extra.append((_("IVA"), format_money(iva, "PYG", "PY") if guaranies else _texto_monto(iva)))
     if cdc[33] == "2":
         extra.append((_("Emisión"), _("Contingencia")))
 
     receptor, receptor_label = q.get("dRucRec", ""), _("{doc} receptor", doc="RUC")
+    if re.fullmatch(r"\d{1,8}", receptor):  # dRucRec va sin DV (campo D206); se calcula para mostrarlo como en el KuDE
+        receptor = format_ruc_py(receptor + str(ruc_py_dv(receptor)))
     if not receptor and q.get("dNumIDRec"):
         receptor, receptor_label = q["dNumIDRec"], _("{doc} receptor", doc=_("Documento"))
 
